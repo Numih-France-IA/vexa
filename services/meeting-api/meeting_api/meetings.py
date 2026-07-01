@@ -1013,8 +1013,15 @@ async def request_bot(
         pass
 
     # Mint meeting token
+    # Otis patch (#180): align the recording-upload token TTL with the bot's real
+    # lifetime instead of a hard-coded 2h. The default upstream ttl_seconds=7200
+    # made /internal/recordings/upload return 403 after 2h, silently truncating
+    # long meetings. We derive the TTL from the requested max_bot_time (+10 min
+    # margin), falling back to the previous 2h when unset.
+    _max_bot_time_ms = getattr(req.automatic_leave, "max_bot_time", None) if req.automatic_leave else None
+    _upload_token_ttl = (int(_max_bot_time_ms) // 1000 if _max_bot_time_ms else 7200) + 600
     try:
-        meeting_token = mint_meeting_token(meeting_id, current_user.id, req.platform.value, native_meeting_id, ttl_seconds=7200)
+        meeting_token = mint_meeting_token(meeting_id, current_user.id, req.platform.value, native_meeting_id, ttl_seconds=_upload_token_ttl)
     except Exception as e:
         logger.error(f"Failed to mint MeetingToken for meeting {meeting_id}: {e}")
         new_meeting.status = MeetingStatus.FAILED.value
