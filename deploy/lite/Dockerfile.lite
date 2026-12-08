@@ -137,6 +137,12 @@ RUN chmod +x /app/vexa-bot/entrypoint.sh
 # Entrypoint references /app/vexa-bot/core/ — symlink to self for compatibility
 RUN ln -sf /app/vexa-bot /app/vexa-bot/core
 WORKDIR /app/vexa-bot
+# Build derrière un proxy sans sortie directe (CI interne d'Otis) : passer
+# --build-arg ONNXRUNTIME_NODE_INSTALL=skip. Le script d'installation
+# d'onnxruntime-node télécharge les bibliothèques CUDA depuis NuGet sans passer
+# par le proxy ; les bibliothèques CPU sont déjà dans le paquet. Sans valeur,
+# le build est inchangé.
+ARG ONNXRUNTIME_NODE_INSTALL
 RUN npm ci --omit=dev 2>/dev/null || npm install \
     && npm run build
 RUN npx playwright install msedge --with-deps || true
